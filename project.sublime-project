@@ -5,7 +5,10 @@
 			"path": ".",
 		},
 		{
-			"path": "/Users/johannes.eldering/Projects/Python/package_control_channel"
+			"path": "/Users/johannes.eldering/Projects/Python/package_control_channel",
+		},
+		{
+			"path": "/Users/johannes.eldering/Desktop"
 		},
 	],
 }

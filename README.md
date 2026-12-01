@@ -40,6 +40,7 @@ Open **Preferences → Package Settings → ForceGroup → Settings**. The defau
 |-----------|---------|-------------|
 | `enabled` | `true`  | Set to `false` to disable the plugin. |
 | `group`   | `1`     | Group that files are forced into (1 = first group). If the layout has fewer groups, the last group is used. |
+| `move_images` | `true` | `true`: image previews are also forced into the group. Sublime sends no events for them, so the plugin checks for new image tabs a few times per second. Requires Sublime Text 4. |
 | `allow_manual_move` | `true` | `true`: a file is only forced into the group the first time it is shown, so you can drag it elsewhere afterwards. `false`: files are moved back whenever they are activated. |
 
 ## Commands

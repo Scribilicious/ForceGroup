@@ -44,7 +44,7 @@ class ForceGroupListener(sublime_plugin.EventListener):
         if window is None or window.num_groups() < 2:
             return
 
-        # Skip untitled buffers, widgets (find panel, etc.) and transient previews
+        # Skip untitled buffers, widgets (find panel, agent panes, etc.)
         file_name = view.file_name()
         if file_name is None or view.settings().get("is_widget"):
             return
@@ -82,6 +82,87 @@ class ForceGroupListener(sublime_plugin.EventListener):
 
     def release(self):
         self._moving = False
+
+
+# --- Image previews -------------------------------------------------------
+# Image tabs fire no events the plugin API exposes (on_activated doesn't fire
+# for them), so they are found by polling the window's sheets.
+
+POLL_INTERVAL_MS = 100
+
+_poll_token = None
+_seeded = False
+_seen_images = set()  # sheet ids already handled (for allow_manual_move)
+
+
+def handle_image_sheet(window, sheet):
+    """Move an image sheet into the target group (once, if allow_manual_move)."""
+    settings = get_settings()
+    if not _seeded:
+        return
+    if not (settings.get("enabled", True) and settings.get("move_images", True)):
+        return
+    if window.num_groups() < 2:
+        return
+
+    sid = sheet.id()
+    if settings.get("allow_manual_move", True) and sid in _seen_images:
+        return
+    _seen_images.add(sid)
+
+    target = target_group_index(window)
+    group, _ = window.get_sheet_index(sheet)
+    if group < 0 or group == target:
+        return
+
+    index = len(window.sheets_in_group(target))
+    window.set_sheet_index(sheet, target, index)
+    window.focus_sheet(sheet)
+    window.focus_group(target)
+
+
+def place_image_sheets():
+    global _seeded
+    image_sheet_cls = getattr(sublime, "ImageSheet", None)
+    if image_sheet_cls is None:
+        return
+
+    current = set()
+    for window in sublime.windows():
+        for sheet in window.sheets():
+            if not isinstance(sheet, image_sheet_cls):
+                continue
+            current.add(sheet.id())
+            if not _seeded:
+                # Images already open when the plugin loads stay where they are.
+                _seen_images.add(sheet.id())
+                continue
+            handle_image_sheet(window, sheet)
+
+    _seeded = True
+    _seen_images.intersection_update(current)
+
+
+def _poll(token):
+    if token is not _poll_token:
+        return  # plugin was reloaded or unloaded
+    try:
+        place_image_sheets()
+    finally:
+        sublime.set_timeout(lambda: _poll(token), POLL_INTERVAL_MS)
+
+
+def plugin_loaded():
+    global _poll_token, _seeded
+    _poll_token = object()
+    _seeded = False
+    _seen_images.clear()
+    _poll(_poll_token)
+
+
+def plugin_unloaded():
+    global _poll_token
+    _poll_token = None
 
 
 class ForceGroupToggleCommand(sublime_plugin.ApplicationCommand):

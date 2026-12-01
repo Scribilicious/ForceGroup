@@ -6,6 +6,11 @@
     // If the layout has fewer groups, the last group is used.
     "group": 1,
 
+    // true: image previews are forced into the group too. Sublime sends no
+    // events for them, so the plugin checks for new image tabs a few times
+    // per second.
+    "move_images": true,
+
     // true: a file is only forced into the group the first time it is shown,
     // afterwards you can drag it to another group.
     // false: files are moved back whenever they are activated.
