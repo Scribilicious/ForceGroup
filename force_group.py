@@ -67,6 +67,26 @@ class ForceGroupListener(sublime_plugin.EventListener):
         if group < 0 or group == target:
             return
 
+        # Same image already open in the target group: close the duplicate
+        # and focus the existing tab.
+        path = sheet.file_name()
+        if path:
+            existing = next(
+                (
+                    s
+                    for s in window.sheets_in_group(target)
+                    if isinstance(s, image_sheet_cls)
+                    and s.id() != sid
+                    and s.file_name() == path
+                ),
+                None,
+            )
+            if existing is not None:
+                sheet.close()
+                window.focus_sheet(existing)
+                window.focus_group(target)
+                return
+
         window.set_sheet_index(sheet, target, len(window.sheets_in_group(target)))
         window.focus_sheet(sheet)
         window.focus_group(target)
@@ -96,6 +116,25 @@ class ForceGroupListener(sublime_plugin.EventListener):
         target = target_group_index(window)
         group, _ = window.get_view_index(view)
         if group < 0 or group == target:
+            return
+
+        # The file is already open in the target group: drop the duplicate that
+        # Sublime just opened and focus the existing tab instead.
+        existing = next(
+            (
+                v
+                for v in window.views_in_group(target)
+                if v.id() != view.id() and v.file_name() == file_name
+            ),
+            None,
+        )
+        if existing is not None:
+            self._moving = True
+            self._placed.discard(view.id())
+            view.close()
+            sublime.set_timeout(
+                lambda: self.focus_in_target_group(window, existing, target), 0
+            )
             return
 
         self._moving = True
