@@ -24,6 +24,8 @@ class ForceGroupListener(sublime_plugin.EventListener):
         self._moving = False
         # Views that were already placed once (only used with allow_manual_move)
         self._placed = set()
+        # Image sheets already placed once (only used with allow_manual_move)
+        self._placed_sheets = set()
 
     def on_activated(self, view):
         settings = get_settings()
@@ -32,6 +34,42 @@ class ForceGroupListener(sublime_plugin.EventListener):
         if settings.get("allow_manual_move", True) and view.id() in self._placed:
             return
         sublime.set_timeout(lambda: self.move_to_target_group(view), 10)
+
+    def on_deactivated(self, view):
+        # Image previews fire no events of their own. But when one opens in the
+        # focused group, the view that was active there is deactivated, so use
+        # that as the trigger to look for a new image sheet.
+        window = view.window()
+        if window is not None:
+            sublime.set_timeout(lambda: self.place_active_image(window), 0)
+
+    def place_active_image(self, window):
+        image_sheet_cls = getattr(sublime, "ImageSheet", None)
+        if image_sheet_cls is None or self._moving:
+            return
+        settings = get_settings()
+        if not (settings.get("enabled", True) and settings.get("move_images", True)):
+            return
+        if window.num_groups() < 2:
+            return
+
+        sheet = window.active_sheet()
+        if not isinstance(sheet, image_sheet_cls):
+            return
+
+        sid = sheet.id()
+        if settings.get("allow_manual_move", True) and sid in self._placed_sheets:
+            return
+        self._placed_sheets.add(sid)
+
+        target = target_group_index(window)
+        group, _ = window.get_sheet_index(sheet)
+        if group < 0 or group == target:
+            return
+
+        window.set_sheet_index(sheet, target, len(window.sheets_in_group(target)))
+        window.focus_sheet(sheet)
+        window.focus_group(target)
 
     def on_close(self, view):
         self._placed.discard(view.id())
